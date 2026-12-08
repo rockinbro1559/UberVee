@@ -277,15 +277,15 @@
 <body>
 <div class="app-shell">
   <div class="garage-bar" id="garageBar">
-    <button class="car-tab active" data-car="sti">66 BEETLE</button>
-    <button class="car-tab" data-car="beetle">2006 STI</button>
+    <button class="car-tab active" data-car="sti">06 WRX STI</button>
+    <button class="car-tab" data-car="beetle">66 BEETLE</button>
     <button class="car-tab" data-car="chevelle">65 CHEVELLE</button>
   </div>
 
   <div class="header-bar">
     <div style="display:flex; align-items:center; gap:6px;">
       <span class="badge drive" id="driveBadge">AWD</span>
-      <strong id="carTitle">2006 STI</strong>
+      <strong id="carTitle">2006 STI (EJ257)</strong>
     </div>
     <div style="display:flex; gap:5px; align-items:center;">
       <button class="tool-btn" id="wheelBtn">Wheels: BBS Gold</button>
@@ -357,8 +357,8 @@ const WHEEL_STYLES = [
 const GARAGE = {
   sti: {
     id: 'sti',
-    title: '2006 STI',
-    deckText: '1:64 AWD CHASSIS DYNO // ',
+    title: '2006 STI (EJ257)',
+    deckText: '1:64 AWD CHASSIS DYNO // EJ257',
     drive: 'AWD',
     idleRpm: 900,
     redline: 7200,
@@ -448,7 +448,7 @@ function loadCarAssets(key) {
 }
 Object.keys(GARAGE).forEach(loadCarAssets);
 
-let currentCar = GARAGE.beetle;
+let currentCar = GARAGE.sti;
 const state = {
   rpm: 900,
   gear: 1,
