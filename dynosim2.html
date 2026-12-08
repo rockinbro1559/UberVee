@@ -277,8 +277,8 @@
 <body>
 <div class="app-shell">
   <div class="garage-bar" id="garageBar">
-    <button class="car-tab active" data-car="sti">06 WRX STI</button>
-    <button class="car-tab" data-car="beetle">66 BEETLE</button>
+    <button class="car-tab active" data-car="sti">66 BEETLE</button>
+    <button class="car-tab" data-car="beetle">06 STI</button>
     <button class="car-tab" data-car="chevelle">65 CHEVELLE</button>
   </div>
 
@@ -448,7 +448,7 @@ function loadCarAssets(key) {
 }
 Object.keys(GARAGE).forEach(loadCarAssets);
 
-let currentCar = GARAGE.sti;
+let currentCar = GARAGE.beetle;
 const state = {
   rpm: 900,
   gear: 1,
