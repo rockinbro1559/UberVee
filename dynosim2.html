@@ -505,11 +505,11 @@ function initAudio() {
   chestBoostFilter.type = 'peaking';
   chestBoostFilter.frequency.value = 115;
   chestBoostFilter.Q.value = 1.6;
-  chestBoostFilter.gain.value = 10.5;
+  chestBoostFilter.gain.value = 8;
 
   engineFilter = audioCtx.createBiquadFilter();
   engineFilter.type = 'lowpass';
-  engineFilter.frequency.value = 240;
+  engineFilter.frequency.value = 200;
   engineFilter.Q.value = 2.1;
 
   camVca = audioCtx.createGain();
@@ -552,7 +552,7 @@ function initAudio() {
   turboHarmonic.type = 'triangle';
 
   const hGain = audioCtx.createGain();
-  hGain.gain.value = 0.22;
+  hGain.gain.value = 0.18;
   turboGain = audioCtx.createGain();
   turboGain.gain.value = 0.0;
 
@@ -573,7 +573,7 @@ function initAudio() {
 
   peaFilter = audioCtx.createBiquadFilter();
   peaFilter.type = 'bandpass';
-  peaFilter.frequency.value = 2600;
+  peaFilter.frequency.value = 500;
   peaFilter.Q.value = 18.0; // High-Q whistling pipe resonance
 
   peaVca = audioCtx.createGain();
@@ -703,7 +703,7 @@ function updateAudio(dt) {
 
   } else if (currentCar.id === 'beetle') {
     // 1966 VW Beetle: Air-cooled flat-4 chug + signature "peashooter" tailpipe whistle
-    const bugFund = (state.rpm / 60) * 2.0;
+    const bugFund = (state.rpm / 60) * 3.0;
     osc1.frequency.setTargetAtTime(bugFund, now, 0.02);
     osc2.frequency.setTargetAtTime(bugFund * 0.502, now, 0.02);
     subOsc.frequency.setTargetAtTime(bugFund * 0.5, now, 0.02);
@@ -724,7 +724,7 @@ function updateAudio(dt) {
     engineFilter.frequency.setTargetAtTime(cutoff, now, 0.025);
 
     // Classic VW peashooter whistle ("tweet-tweet-tweet" synced to exhaust pulses)
-    const peaPitch = 2350 + rpmRatio * 2300 + state.throttle * 350;
+    const peaPitch = 350 + rpmRatio * 300 + state.throttle * 50;
     peaFilter.frequency.setTargetAtTime(peaPitch, now, 0.02);
     // Modulate whistle into crisp exhaust-puff tweets at low RPM, continuous whistle on rev
     const tweetEnv = (1 - rpmRatio * 0.6) * (0.25 + 0.75 * Math.pow(pulseWave, 2)) + rpmRatio * 0.6;
@@ -736,7 +736,7 @@ function updateAudio(dt) {
   } else {
     // 1965 Chevelle 327 V8: True 4-pulse/rev cross-plane firing + dual-bank detuned rumble
     const v8Firing = (state.rpm / 60) * 4.0;   // 8 cylinders / 2 revs = 4 pulses/rev
-    const bankPulse = (state.rpm / 60) * 2.0;  // Individual left/right exhaust bank pulse
+    const bankPulse = (state.rpm / 60) * 1.0;  // Individual left/right exhaust bank pulse
     osc1.frequency.setTargetAtTime(bankPulse, now, 0.02);
     osc2.frequency.setTargetAtTime(bankPulse * 1.018, now, 0.02); // Dual-exhaust bank phase roll
     subOsc.frequency.setTargetAtTime(bankPulse * 0.5, now, 0.02);
@@ -757,7 +757,7 @@ function updateAudio(dt) {
     chestBoostFilter.frequency.setTargetAtTime(92, now, 0.04);
     chestBoostFilter.gain.setTargetAtTime(13.0, now, 0.04);
 
-    const cutoff = 175 + rpmRatio * 960 + state.throttle * 640;
+    const cutoff = 100 + rpmRatio * 960 + state.throttle * 640;
     engineFilter.frequency.setTargetAtTime(cutoff, now, 0.025);
 
     turboGain.gain.setTargetAtTime(0, now, 0.03);
