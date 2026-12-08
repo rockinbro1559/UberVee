@@ -341,7 +341,7 @@
   </div>
 
   <div class="footer-bar">
-    <span>Tap "Wheels" to swap rims • Supports GitHub PNG URLs</span>
+    <span>Tap "Wheels" to swap rims • Built-in Engine Acoustic Synth</span>
     <span id="speedVal">0 MPH</span>
   </div>
 </div>
@@ -354,7 +354,6 @@ const WHEEL_STYLES = [
   { id: 'vw_dish',    label: 'VW Classic',  type: 'dish',  rim: '#cbd5e1', lip: '#f8fafc', cap: '#94a3b8' }
 ];
 
-// Paste your raw GitHub PNG links in defaultImageUrl to load them automatically on your site
 const GARAGE = {
   sti: {
     id: 'sti',
@@ -362,8 +361,8 @@ const GARAGE = {
     deckText: '1:64 AWD CHASSIS DYNO // EJ257',
     drive: 'AWD',
     idleRpm: 900,
-    redline: 7500,
-    revLimit: 7850,
+    redline: 7200,
+    revLimit: 7450,
     gearRatios: [0, 3.63, 2.37, 1.76, 1.34, 0.97, 0.75],
     revClimbBase: 2250,
     revDropBase: 1650,
@@ -374,9 +373,9 @@ const GARAGE = {
     wheelStyle: 'bbs_gold',
     rearWheel: { x: -82, y: 19, r: 23.5 },
     frontWheel: { x: 86, y: 19, r: 23.5 },
-    defaultImageUrl: 'sti2.png',
+    defaultImageUrl: '',
     photo: null,
-    photoAdj: { x: 0, y: 15, s: 1.12}
+    photoAdj: { x: 0, y: 9, s: 1.04 }
   },
   beetle: {
     id: 'beetle',
@@ -384,21 +383,21 @@ const GARAGE = {
     deckText: '1:64 RWD CHASSIS DYNO // AIR-COOLED',
     drive: 'RWD',
     idleRpm: 850,
-    redline: 5200,
-    revLimit: 5500,
+    redline: 5400,
+    revLimit: 5700,
     gearRatios: [0, 3.80, 2.06, 1.32, 0.89],
     revClimbBase: 1750,
     revDropBase: 1350,
     peakWhp: 68,
     turbo: false,
     cylinders: 4,
-    crackleChance: 0.15,
+    crackleChance: 0.14,
     wheelStyle: 'vw_dish',
     rearWheel: { x: -72, y: 19, r: 22.5 },
     frontWheel: { x: 74, y: 19, r: 22.5 },
-    defaultImageUrl: 'beetle1.png',
+    defaultImageUrl: '',
     photo: null,
-    photoAdj: { x: -4, y: 3, s: .96 }
+    photoAdj: { x: 8, y: 3, s: 0.96 }
   },
   chevelle: {
     id: 'chevelle',
@@ -418,9 +417,9 @@ const GARAGE = {
     wheelStyle: 'muscle_5',
     rearWheel: { x: -84, y: 19, r: 23.5 },
     frontWheel: { x: 88, y: 19, r: 23.5 },
-    defaultImageUrl: 'chevlle1.png',
+    defaultImageUrl: '',
     photo: null,
-    photoAdj: { x: -16, y: 24, s: 1.2 }
+    photoAdj: { x: 0, y: 12, s: 1.12 }
   }
 };
 
@@ -471,9 +470,10 @@ const state = {
   audioEnabled: false
 };
 let audioCtx = null;
-let osc1, osc2, subOsc, highHarmOsc, highHarmGain;
+let osc1, osc2, subOsc, subGain, highHarmOsc, highHarmGain;
 let camVca, engineShaper, chestBoostFilter, engineFilter, masterGain;
-let turboOsc, turboHarmonic, turboGain, noiseBuffer;
+let turboOsc, turboHarmonic, turboGain;
+let peaFilter, peaVca, peaGain;
 
 function makeExhaustCurve(amount) {
   const n = 44100;
@@ -494,28 +494,23 @@ function initAudio() {
   audioCtx = new AudioContext();
 
   masterGain = audioCtx.createGain();
-  masterGain.gain.value = 0.34;
+  masterGain.gain.value = 0.36;
   masterGain.connect(audioCtx.destination);
 
-  const len = audioCtx.sampleRate * 2;
-  noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-  const out = noiseBuffer.getChannelData(0);
-  for (let i = 0; i < len; i++) out[i] = Math.random() * 2 - 1;
-
   engineShaper = audioCtx.createWaveShaper();
-  engineShaper.curve = makeExhaustCurve(26);
+  engineShaper.curve = makeExhaustCurve(28);
   engineShaper.oversample = '2x';
 
   chestBoostFilter = audioCtx.createBiquadFilter();
   chestBoostFilter.type = 'peaking';
-  chestBoostFilter.frequency.value = 135;
-  chestBoostFilter.Q.value = 1.8;
-  chestBoostFilter.gain.value = 9.0;
+  chestBoostFilter.frequency.value = 115;
+  chestBoostFilter.Q.value = 1.6;
+  chestBoostFilter.gain.value = 10.5;
 
   engineFilter = audioCtx.createBiquadFilter();
   engineFilter.type = 'lowpass';
   engineFilter.frequency.value = 240;
-  engineFilter.Q.value = 2.2;
+  engineFilter.Q.value = 2.1;
 
   camVca = audioCtx.createGain();
   camVca.gain.value = 0.9;
@@ -531,25 +526,26 @@ function initAudio() {
   highHarmOsc = audioCtx.createOscillator();
 
   osc1.type = 'sawtooth';
-  osc2.type = 'square';
-  subOsc.type = 'sawtooth';
+  osc2.type = 'sawtooth';
+  subOsc.type = 'triangle';
   highHarmOsc.type = 'sawtooth';
 
   const g1 = audioCtx.createGain();
   const g2 = audioCtx.createGain();
-  const gSub = audioCtx.createGain();
+  subGain = audioCtx.createGain();
   highHarmGain = audioCtx.createGain();
 
-  g1.gain.value = 0.42;
-  g2.gain.value = 0.28;
-  gSub.gain.value = 0.65;
+  g1.gain.value = 0.44;
+  g2.gain.value = 0.38;
+  subGain.gain.value = 0.85;
   highHarmGain.gain.value = 0.0;
 
   osc1.connect(g1); g1.connect(engineShaper);
   osc2.connect(g2); g2.connect(engineShaper);
-  subOsc.connect(gSub); gSub.connect(engineShaper);
+  subOsc.connect(subGain); subGain.connect(engineShaper);
   highHarmOsc.connect(highHarmGain); highHarmGain.connect(engineShaper);
 
+  // Rising compressor wheel whistle (STI)
   turboOsc = audioCtx.createOscillator();
   turboHarmonic = audioCtx.createOscillator();
   turboOsc.type = 'sine';
@@ -557,7 +553,6 @@ function initAudio() {
 
   const hGain = audioCtx.createGain();
   hGain.gain.value = 0.22;
-
   turboGain = audioCtx.createGain();
   turboGain.gain.value = 0.0;
 
@@ -566,12 +561,39 @@ function initAudio() {
   hGain.connect(turboGain);
   turboGain.connect(masterGain);
 
+  // VW Beetle "Peashooter" tailpipe whistle resonator
+  const peaLen = audioCtx.sampleRate * 2;
+  const peaBuf = audioCtx.createBuffer(1, peaLen, audioCtx.sampleRate);
+  const peaData = peaBuf.getChannelData(0);
+  for (let i = 0; i < peaLen; i++) peaData[i] = Math.random() * 2 - 1;
+
+  const peaNoise = audioCtx.createBufferSource();
+  peaNoise.buffer = peaBuf;
+  peaNoise.loop = true;
+
+  peaFilter = audioCtx.createBiquadFilter();
+  peaFilter.type = 'bandpass';
+  peaFilter.frequency.value = 2600;
+  peaFilter.Q.value = 18.0; // High-Q whistling pipe resonance
+
+  peaVca = audioCtx.createGain();
+  peaVca.gain.value = 1.0;
+
+  peaGain = audioCtx.createGain();
+  peaGain.gain.value = 0.0;
+
+  peaNoise.connect(peaFilter);
+  peaFilter.connect(peaVca);
+  peaVca.connect(peaGain);
+  peaGain.connect(masterGain);
+
   osc1.start();
   osc2.start();
   subOsc.start();
   highHarmOsc.start();
   turboOsc.start();
   turboHarmonic.start();
+  peaNoise.start();
 
   state.audioEnabled = true;
   document.getElementById('audioBtn').textContent = 'Audio: ON';
@@ -625,18 +647,14 @@ function triggerCracklePop() {
   for (let i = 0; i < bufSize; i++) {
     data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.015));
   }
-
   const src = audioCtx.createBufferSource();
   src.buffer = buf;
-
   const lp = audioCtx.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.setValueAtTime(880 + Math.random() * 480, now);
-
   const gain = audioCtx.createGain();
   gain.gain.setValueAtTime(0.34 + Math.random() * 0.18, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
   src.connect(lp);
   lp.connect(gain);
   gain.connect(masterGain);
@@ -649,58 +667,101 @@ function updateAudio(dt) {
   const now = audioCtx.currentTime;
   const rpmRatio = state.rpm / currentCar.revLimit;
 
-  if (currentCar.cylinders === 8) {
-    const v8Primary = (state.rpm / 60) * 1.5;
-    osc1.frequency.setTargetAtTime(v8Primary, now, 0.02);
-    osc2.frequency.setTargetAtTime(v8Primary * 1.333, now, 0.02);
-    subOsc.frequency.setTargetAtTime(v8Primary * 0.5, now, 0.02);
-
-    highHarmOsc.frequency.setTargetAtTime(v8Primary * 2.0, now, 0.02);
-    highHarmGain.gain.setTargetAtTime(0.18 + state.throttle * 0.25, now, 0.03);
-
-    const chopRate = (state.rpm / 60) * 0.55;
-    state.camPhase = (state.camPhase + chopRate * dt * Math.PI * 2) % (Math.PI * 2);
-    const asymmetricWave = Math.sin(state.camPhase) + 0.55 * Math.sin(state.camPhase * 2);
-    const chopAmount = Math.max(0, 1 - (rpmRatio * 1.6 + state.throttle * 0.65));
-    const vcaLevel = 1.0 - chopAmount * 0.42 * (0.5 - 0.35 * asymmetricWave);
-    camVca.gain.setTargetAtTime(Math.max(0.35, vcaLevel), now, 0.015);
-
-    chestBoostFilter.frequency.setTargetAtTime(115, now, 0.04);
-    chestBoostFilter.gain.setTargetAtTime(11.0, now, 0.04);
-    const cutoff = 165 + rpmRatio * 820 + state.throttle * 540;
-    engineFilter.frequency.setTargetAtTime(cutoff, now, 0.025);
-  } else {
+  if (currentCar.id === 'sti') {
+    // 2006 STI EJ257: Extra-heavy unequal-length (UEL) boxer rumble + top-end scream
     const f4Fund = (state.rpm / 60) * 2.0;
-    osc1.frequency.setTargetAtTime(f4Fund, now, 0.02);
-    osc2.frequency.setTargetAtTime(f4Fund * 0.503, now, 0.02);
-    subOsc.frequency.setTargetAtTime(f4Fund * 0.5, now, 0.02);
+    osc1.frequency.setTargetAtTime(f4Fund, now, 0.018);
+    osc2.frequency.setTargetAtTime(f4Fund * 0.504, now, 0.018); // UEL header detune
+    subOsc.frequency.setTargetAtTime(f4Fund * 0.5, now, 0.018);
+    subGain.gain.setTargetAtTime(1.05, now, 0.03); // Deep boxer chest rumble
 
     highHarmOsc.frequency.setTargetAtTime(f4Fund * 2.0, now, 0.02);
-    const topEndScream = Math.max(0, (rpmRatio - 0.45) / 0.55);
-    highHarmGain.gain.setTargetAtTime(topEndScream * 0.42 * (0.4 + 0.6 * state.throttle), now, 0.03);
+    const topEndScream = Math.max(0, (rpmRatio - 0.42) / 0.58);
+    highHarmGain.gain.setTargetAtTime(topEndScream * 0.44 * (0.4 + 0.6 * state.throttle), now, 0.03);
 
-    const boxerRate = f4Fund * 0.25;
+    // Strong asymmetric 3-1-3-1 UEL boxer pulse stagger
+    const boxerRate = f4Fund * 0.5;
     state.camPhase = (state.camPhase + boxerRate * dt * Math.PI * 2) % (Math.PI * 2);
-    const boxerChop = (1 - rpmRatio * 0.7) * 0.16;
-    camVca.gain.setTargetAtTime(1.0 - boxerChop * (0.5 + 0.5 * Math.sin(state.camPhase)), now, 0.015);
+    const uelPulse = Math.sin(state.camPhase) + 0.45 * Math.sin(state.camPhase * 2);
+    const rumbleDepth = (1 - rpmRatio * 0.55) * 0.34;
+    camVca.gain.setTargetAtTime(1.0 - rumbleDepth * (0.5 - 0.35 * uelPulse), now, 0.012);
 
-    chestBoostFilter.frequency.setTargetAtTime(145, now, 0.04);
-    chestBoostFilter.gain.setTargetAtTime(7.5, now, 0.04);
+    chestBoostFilter.frequency.setTargetAtTime(95, now, 0.04);
+    chestBoostFilter.gain.setTargetAtTime(11.5, now, 0.04);
 
     const cutoff = 210 + Math.pow(rpmRatio, 1.15) * 1650 + state.throttle * 620;
     engineFilter.frequency.setTargetAtTime(cutoff, now, 0.025);
-  }
 
-  if (currentCar.turbo) {
+    // Rising turbo spool whistle
     const spoolProgress = Math.max(0, (state.rpm - 1350) / (currentCar.redline - 1350));
     const whistleVol = Math.min(1, spoolProgress * 1.25) * (0.25 + 0.75 * state.throttle);
     const pitch = 1450 + Math.pow(spoolProgress, 0.85) * 4350;
-
     turboOsc.frequency.setTargetAtTime(pitch, now, 0.035);
     turboHarmonic.frequency.setTargetAtTime(pitch * 1.5, now, 0.035);
     turboGain.gain.setTargetAtTime(whistleVol * 0.14, now, 0.04);
-  } else {
+    peaGain.gain.setTargetAtTime(0, now, 0.03);
+
+  } else if (currentCar.id === 'beetle') {
+    // 1966 VW Beetle: Air-cooled flat-4 chug + signature "peashooter" tailpipe whistle
+    const bugFund = (state.rpm / 60) * 2.0;
+    osc1.frequency.setTargetAtTime(bugFund, now, 0.02);
+    osc2.frequency.setTargetAtTime(bugFund * 0.502, now, 0.02);
+    subOsc.frequency.setTargetAtTime(bugFund * 0.5, now, 0.02);
+    subGain.gain.setTargetAtTime(0.65, now, 0.03);
+
+    highHarmOsc.frequency.setTargetAtTime(bugFund * 2.0, now, 0.02);
+    highHarmGain.gain.setTargetAtTime(0.14 + rpmRatio * 0.22, now, 0.03);
+
+    const chugRate = bugFund * 0.5;
+    state.camPhase = (state.camPhase + chugRate * dt * Math.PI * 2) % (Math.PI * 2);
+    const pulseWave = Math.max(0, Math.sin(state.camPhase));
+    camVca.gain.setTargetAtTime(0.82 + 0.18 * pulseWave, now, 0.015);
+
+    chestBoostFilter.frequency.setTargetAtTime(85, now, 0.04);
+    chestBoostFilter.gain.setTargetAtTime(8.5, now, 0.04);
+
+    const cutoff = 195 + rpmRatio * 880 + state.throttle * 380;
+    engineFilter.frequency.setTargetAtTime(cutoff, now, 0.025);
+
+    // Classic VW peashooter whistle ("tweet-tweet-tweet" synced to exhaust pulses)
+    const peaPitch = 2350 + rpmRatio * 2300 + state.throttle * 350;
+    peaFilter.frequency.setTargetAtTime(peaPitch, now, 0.02);
+    // Modulate whistle into crisp exhaust-puff tweets at low RPM, continuous whistle on rev
+    const tweetEnv = (1 - rpmRatio * 0.6) * (0.25 + 0.75 * Math.pow(pulseWave, 2)) + rpmRatio * 0.6;
+    peaVca.gain.setTargetAtTime(tweetEnv, now, 0.012);
+    peaGain.gain.setTargetAtTime(0.11 + rpmRatio * 0.14 + state.throttle * 0.08, now, 0.03);
+
     turboGain.gain.setTargetAtTime(0, now, 0.03);
+
+  } else {
+    // 1965 Chevelle 327 V8: True 4-pulse/rev cross-plane firing + dual-bank detuned rumble
+    const v8Firing = (state.rpm / 60) * 4.0;   // 8 cylinders / 2 revs = 4 pulses/rev
+    const bankPulse = (state.rpm / 60) * 2.0;  // Individual left/right exhaust bank pulse
+    osc1.frequency.setTargetAtTime(bankPulse, now, 0.02);
+    osc2.frequency.setTargetAtTime(bankPulse * 1.018, now, 0.02); // Dual-exhaust bank phase roll
+    subOsc.frequency.setTargetAtTime(bankPulse * 0.5, now, 0.02);
+    subGain.gain.setTargetAtTime(1.15, now, 0.03); // Heavy small-block V8 low-end chest thump
+
+    // Cross-plane 8-cylinder firing bark on throttle
+    highHarmOsc.frequency.setTargetAtTime(v8Firing, now, 0.02);
+    highHarmGain.gain.setTargetAtTime(0.24 + state.throttle * 0.42 + rpmRatio * 0.25, now, 0.025);
+
+    // Chunky cammed V8 idle lope ("lope-lope-pause")
+    const chopRate = (state.rpm / 60) * 0.55;
+    state.camPhase = (state.camPhase + chopRate * dt * Math.PI * 2) % (Math.PI * 2);
+    const asymmetricWave = Math.sin(state.camPhase) + 0.6 * Math.sin(state.camPhase * 2);
+    const chopAmount = Math.max(0, 1 - (rpmRatio * 1.55 + state.throttle * 0.6));
+    const vcaLevel = 1.0 - chopAmount * 0.48 * (0.5 - 0.35 * asymmetricWave);
+    camVca.gain.setTargetAtTime(Math.max(0.32, vcaLevel), now, 0.012);
+
+    chestBoostFilter.frequency.setTargetAtTime(92, now, 0.04);
+    chestBoostFilter.gain.setTargetAtTime(13.0, now, 0.04);
+
+    const cutoff = 175 + rpmRatio * 960 + state.throttle * 640;
+    engineFilter.frequency.setTargetAtTime(cutoff, now, 0.025);
+
+    turboGain.gain.setTargetAtTime(0, now, 0.03);
+    peaGain.gain.setTargetAtTime(0, now, 0.03);
   }
 }
 const canvas = document.getElementById('dynoCanvas');
@@ -740,7 +801,6 @@ function drawScene() {
   drawRollerPair(118, deckY + 8, state.rearRollerAngle);
   drawRollerPair(322, deckY + 8, state.frontRollerAngle);
 
-  // Dark orange tie-down deck anchor hooks
   ctx.fillStyle = '#d9530f';
   ctx.fillRect(42, deckY - 3, 10, 5);
   ctx.fillRect(388, deckY - 3, 10, 5);
@@ -783,7 +843,6 @@ function drawScene() {
     drawChevelleVector();
   }
 
-  // Draw selected spinning wheels on both photos & vector cars
   const rw = currentCar.rearWheel;
   const fw = currentCar.frontWheel;
   drawWheel(rw.x, rw.y, rw.r, state.rearWheelAngle, currentCar.wheelStyle);
@@ -791,7 +850,6 @@ function drawScene() {
 
   ctx.restore();
 
-  // Dark orange tie-down straps
   ctx.strokeStyle = '#d9530f';
   ctx.lineWidth = 2.8;
   ctx.beginPath();
@@ -895,7 +953,6 @@ function drawWheel(x, y, r, angle, styleId) {
   ctx.translate(x, y);
   ctx.rotate(angle);
 
-  // Thick rubber tire & subtle sidewall highlight to cover photo wheels cleanly
   ctx.fillStyle = '#07080a';
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -913,7 +970,6 @@ function drawWheel(x, y, r, angle, styleId) {
   ctx.arc(0, 0, rimR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Outer machined/painted rim lip
   ctx.strokeStyle = style.lip;
   ctx.lineWidth = 2.0;
   ctx.beginPath();
@@ -921,7 +977,6 @@ function drawWheel(x, y, r, angle, styleId) {
   ctx.stroke();
 
   if (style.type === 'mesh') {
-    // Detailed 10-pair Y-spoke BBS mesh pattern
     ctx.strokeStyle = style.rim;
     ctx.lineWidth = 1.35;
     const pairs = 10;
@@ -937,7 +992,6 @@ function drawWheel(x, y, r, angle, styleId) {
       ctx.stroke();
     }
   } else if (style.type === 'spoke') {
-    // Deep-dish 5/6-spoke performance wheel
     ctx.strokeStyle = style.rim;
     ctx.lineWidth = 2.6;
     const count = style.id === 'te37_bronze' ? 6 : 5;
@@ -949,7 +1003,6 @@ function drawWheel(x, y, r, angle, styleId) {
       ctx.stroke();
     }
   } else {
-    // Classic VW smoothie dish wheel with lug dots
     ctx.fillStyle = style.rim;
     ctx.beginPath();
     ctx.arc(0, 0, rimR - 1.5, 0, Math.PI * 2);
@@ -963,7 +1016,6 @@ function drawWheel(x, y, r, angle, styleId) {
     }
   }
 
-  // Center cap & ring
   ctx.fillStyle = style.cap;
   ctx.beginPath();
   ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
@@ -1118,7 +1170,6 @@ function flashBtn(el) {
   el.classList.add('active');
   setTimeout(() => el.classList.remove('active'), 110);
 }
-
 let lastTime = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -1230,7 +1281,9 @@ downBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); shiftDown()
 document.getElementById('audioBtn').addEventListener('click', (e) => {
   if (!state.audioEnabled) {
     initAudio();
-    if (masterGain) masterGain.gain.value = 0.34;
+    state.audioEnabled = true;
+    if (masterGain) masterGain.gain.value = 0.36;
+    e.target.textContent = 'Audio: ON';
   } else {
     state.audioEnabled = false;
     if (masterGain) masterGain.gain.value = 0;
@@ -1243,7 +1296,6 @@ window.addEventListener('keydown', (e) => {
   if ((e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) shiftUp();
   if ((e.code === 'ArrowDown' || e.code === 'KeyS') && !e.repeat) shiftDown();
 });
-
 window.addEventListener('keyup', (e) => {
   if (e.code === 'Space') releasePedal(e);
 });
