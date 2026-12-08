@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>1:64 Desktop Dyno Garage Simulator</title>
+<style>
+  :root {
+    --bg: #111317;
+    --panel: #1b1f26;
+    --border: #2e3440;
+    --accent: #ff2a5f;
+    --strap: #d9530f;
+    --text: #eceff4;
+  }
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  body {
+    margin: 0;
+    padding: 10px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .app-shell {
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .garage-bar {
+    display: flex;
+    gap: 6px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px;
+  }
+  .car-tab {
+    flex: 1;
+    background: #242933;
+    border: 1px solid #3b4252;
+    color: #9aa5b8;
+    padding: 7px 4px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    text-align: center;
+  }
+  .car-tab.active {
+    background: #2f3644;
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .header-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .badge {
+    background: #252a34;
+    border: 1px solid #3b4252;
+    padding: 3px 7px;
+    border-radius: 5px;
+    font-weight: 800;
+    font-size: 11px;
+  }
+  .badge.drive { color: #ff4b7d; border-color: #ff2a5f55; }
+  .tool-btn {
+    display: inline-block;
+    background: #242933;
+    border: 1px solid #3b4252;
+    color: var(--text);
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .align-bar {
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    background: #181c23;
+    border: 1px solid #2e3440;
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-size: 11px;
+    color: #9aa5b8;
+  }
+  .align-bar.visible { display: flex; }
+  .align-btns { display: flex; gap: 4px; }
+  .mini-btn {
+    background: #252b36;
+    border: 1px solid #3b4252;
+    color: #fff;
+    padding: 3px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .dyno-stage {
+    position: relative;
+    background: radial-gradient(circle at 50% 35%, #232833 0%, #14171d 100%);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 10px;
+    overflow: hidden;
+  }
+  canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 8px;
+  }
+  .telemetry-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .tele-box {
+    background: #13161c;
+    border: 1px solid #282d38;
+    border-radius: 8px;
+    padding: 5px 4px;
+    text-align: center;
+  }
+  .tele-label {
+    font-size: 9px;
+    color: #8892a4;
+    text-transform: uppercase;
+  }
+  .tele-val {
+    font-size: 14px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+  }
+  .controller-pad {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 12px;
+    align-items: stretch;
+  }
+  .shift-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .ctrl-title {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    color: #d8dee9;
+    text-align: center;
+  }
+  .shift-btn {
+    width: 100%;
+    height: 76px;
+    background: #242933;
+    border: 2px solid #434c5e;
+    border-radius: 10px;
+    color: #fff;
+    font-size: 20px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #0d0f13;
+  }
+  .shift-btn:active, .shift-btn.active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #0d0f13;
+    background: #323947;
+    border-color: var(--accent);
+  }
+  .pedal-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .throttle-pedal {
+    width: 100%;
+    flex: 1;
+    min-height: 172px;
+    background: linear-gradient(180deg, #2a303c 0%, #1d222b 100%);
+    border: 2px solid #4c566a;
+    border-radius: 10px;
+    padding: 6px;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #0d0f13;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    position: relative;
+    overflow: hidden;
+  }
+  .pedal-inner {
+    width: 100%;
+    height: 100%;
+    border: 2px solid #5e6a82;
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .pedal-fill {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 0%;
+    background: linear-gradient(0deg, rgba(255,42,95,0.45), rgba(255,140,66,0.55));
+    pointer-events: none;
+  }
+  .pedal-hint {
+    position: relative;
+    z-index: 2;
+    font-size: 11px;
+    font-weight: 700;
+    color: #9aa5b8;
+    text-align: center;
+    padding: 0 6px;
+  }
+  .throttle-pedal.pressed {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #0d0f13;
+    border-color: var(--accent);
+  }
+  .footer-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: #8892a4;
+    padding: 0 4px;
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div class="garage-bar" id="garageBar">
+    <button class="car-tab active" data-car="sti">06 WRX STI</button>
+    <button class="car-tab" data-car="beetle">66 BEETLE</button>
+    <button class="car-tab" data-car="chevelle">65 CHEVELLE</button>
+  </div>
+
+  <div class="header-bar">
+    <div style="display:flex; align-items:center; gap:6px;">
+      <span class="badge drive" id="driveBadge">AWD</span>
+      <strong id="carTitle">2006 STI (EJ257)</strong>
+    </div>
+    <div style="display:flex; gap:5px; align-items:center;">
+      <button class="tool-btn" id="wheelBtn">Wheels: BBS Gold</button>
+      <input type="file" id="photoInput" accept="image/*" class="visually-hidden">
+      <label for="photoInput" class="tool-btn" id="photoBtn">+ Photo</label>
+      <button class="tool-btn" id="clearPhotoBtn" style="display:none;">Reset</button>
+      <button class="tool-btn" id="audioBtn">Audio: OFF</button>
+    </div>
+  </div>
+
+  <div class="align-bar" id="alignBar">
+    <span>Align Photo:</span>
+    <div class="align-btns">
+      <button class="mini-btn" data-adj="x:-4">◀</button>
+      <button class="mini-btn" data-adj="x:4">▶</button>
+      <button class="mini-btn" data-adj="y:-3">▲</button>
+      <button class="mini-btn" data-adj="y:3">▼</button>
+      <button class="mini-btn" data-adj="s:-0.04">−</button>
+      <button class="mini-btn" data-adj="s:0.04">+</button>
+    </div>
+  </div>
+
+  <div class="dyno-stage">
+    <canvas id="dynoCanvas" width="440" height="230"></canvas>
+    <div class="telemetry-strip">
+      <div class="tele-box"><div class="tele-label">Gear</div><div class="tele-val" id="gearVal">1</div></div>
+      <div class="tele-box"><div class="tele-label">RPM</div><div class="tele-val" id="rpmVal">900</div></div>
+      <div class="tele-box"><div class="tele-label" id="auxLabel">Boost</div><div class="tele-val" id="auxVal">-8.5</div></div>
+      <div class="tele-box"><div class="tele-label">Wheel HP</div><div class="tele-val" id="hpVal">0</div></div>
+    </div>
+  </div>
+
+  <div class="controller-pad">
+    <div class="shift-col">
+      <div class="ctrl-group">
+        <div class="ctrl-title">UP</div>
+        <button class="shift-btn" id="upBtn">▲</button>
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-title">DOWN</div>
+        <button class="shift-btn" id="downBtn">▼</button>
+      </div>
+    </div>
+    <div class="pedal-col">
+      <div class="ctrl-title">THROTTLE<br>PEDAL</div>
+      <div class="throttle-pedal" id="pedalBtn">
+        <div class="pedal-inner">
+          <div class="pedal-fill" id="pedalFill"></div>
+          <div class="pedal-hint" id="pedalHint">HOLD OR SPACEBAR</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span>Tap "Wheels" to swap rims • Supports GitHub PNG URLs</span>
+    <span id="speedVal">0 MPH</span>
+  </div>
+</div>
+<script>
+const GITHUB_AUDIO_BASE = 'https://githubusercontent.com';
+
+const WHEEL_STYLES = [
+  { id: 'bbs_gold',   label: 'BBS Gold',    type: 'mesh',  rim: '#e0b841', lip: '#f5d77f', cap: '#111317' },
+  { id: 'bbs_silver', label: 'BBS Silver',  type: 'mesh',  rim: '#cbd5e1', lip: '#f1f5f9', cap: '#1e293b' },
+  { id: 'te37_bronze',label: 'Bronze 6-Spk',type: 'spoke', rim: '#a87948', lip: '#c89b6b', cap: '#18181b' },
+  { id: 'muscle_5',   label: 'Chrome 5-Spk',type: 'spoke', rim: '#94a3b8', lip: '#e2e8f0', cap: '#0f172a' },
+  { id: 'vw_dish',    label: 'VW Classic',  type: 'dish',  rim: '#cbd5e1', lip: '#f8fafc', cap: '#94a3b8' }
+];
+
+const GARAGE = {
+  sti: {
+    id: 'sti',
+    title: '2006 STI (EJ257)',
+    deckText: '1:64 AWD CHASSIS DYNO // EJ257',
+    drive: 'AWD',
+    idleRpm: 900,
+    revSampleRpm: 4200, // Reference RPM of sti2.wav (adjust if your clip is higher/lower)
+    redline: 7200,
+    revLimit: 7450,
+    gearRatios: [0, 3.63, 2.37, 1.76, 1.34, 0.97, 0.75],
+    revClimbBase: 2250,
+    revDropBase: 1650,
+    peakWhp: 295,
+    turbo: true,
+    cylinders: 4,
+    crackleChance: 0.22,
+    audioFiles: { idle: 'sti1.wav', rev: 'sti2.wav', bov: 'sti3.wav' },
+    wheelStyle: 'bbs_gold',
+    rearWheel: { x: -82, y: 19, r: 23.5 },
+    frontWheel: { x: 86, y: 19, r: 23.5 },
+    defaultImageUrl: '',
+    photo: null,
+    photoAdj: { x: 0, y: 9, s: 1.04 }
+  },
+  beetle: {
+    id: 'beetle',
+    title: '1966 VW Beetle',
+    deckText: '1:64 RWD CHASSIS DYNO // AIR-COOLED',
+    drive: 'RWD',
+    idleRpm: 850,
+    revSampleRpm: 3400, // Reference RPM of bug2.wav
+    redline: 5400,
+    revLimit: 5700,
+    gearRatios: [0, 3.80, 2.06, 1.32, 0.89],
+    revClimbBase: 1750,
+    revDropBase: 1350,
+    peakWhp: 68,
+    turbo: false,
+    cylinders: 4,
+    crackleChance: 0.15,
+    audioFiles: { idle: 'bug1.wav', rev: 'bug2.wav', bov: null },
+    wheelStyle: 'vw_dish',
+    rearWheel: { x: -72, y: 19, r: 22.5 },
+    frontWheel: { x: 74, y: 19, r: 22.5 },
+    defaultImageUrl: '',
+    photo: null,
+    photoAdj: { x: 8, y: 3, s: 0.96 }
+  },
+  chevelle: {
+    id: 'chevelle',
+    title: '1965 Chevelle 327',
+    deckText: '1:64 RWD CHASSIS DYNO // 327 SBC V8',
+    drive: 'RWD',
+    idleRpm: 720,
+    revSampleRpm: 3800, // Reference RPM of chev2.wav
+    redline: 6000,
+    revLimit: 6300,
+    gearRatios: [0, 2.52, 1.88, 1.46, 1.00],
+    revClimbBase: 1420,
+    revDropBase: 1120,
+    peakWhp: 310,
+    turbo: false,
+    cylinders: 8,
+    crackleChance: 0.26,
+    audioFiles: { idle: 'chev1.wav', rev: 'chev2.wav', bov: null },
+    wheelStyle: 'muscle_5',
+    rearWheel: { x: -84, y: 19, r: 23.5 },
+    frontWheel: { x: 88, y: 19, r: 23.5 },
+    defaultImageUrl: '',
+    photo: null,
+    photoAdj: { x: 0, y: 12, s: 1.12 }
+  }
+};
+
+function loadCarAssets(key) {
+  const car = GARAGE[key];
+  try {
+    const savedWheel = localStorage.getItem('dyno_wheel_' + key);
+    if (savedWheel) car.wheelStyle = savedWheel;
+    const savedAdj = localStorage.getItem('dyno_adj_' + key);
+    if (savedAdj) car.photoAdj = JSON.parse(savedAdj);
+    const savedPhoto = localStorage.getItem('dyno_photo_' + key);
+    const srcToUse = savedPhoto || car.defaultImageUrl;
+    if (srcToUse) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        car.photo = img;
+        if (currentCar.id === key) {
+          document.getElementById('clearPhotoBtn').style.display = savedPhoto ? 'inline-block' : 'none';
+          document.getElementById('alignBar').classList.add('visible');
+        }
+      };
+      img.src = srcToUse;
+    }
+  } catch (e) {}
+}
+Object.keys(GARAGE).forEach(loadCarAssets);
+
+let currentCar = GARAGE.sti;
+const state = {
+  rpm: 900,
+  gear: 1,
+  throttle: 0,
+  pedalHeld: false,
+  boostPsi: -8.5,
+  whp: 0,
+  frontWheelAngle: 0,
+  rearWheelAngle: 0,
+  frontRollerAngle: 0,
+  rearRollerAngle: 0,
+  shiftCutTimer: 0,
+  crackleCooldown: 0,
+  camPhase: 0,
+  pitchAngle: 0,
+  shakeX: 0,
+  shakeY: 0,
+  backfireFlash: 0,
+  audioEnabled: false
+};
+let audioCtx = null;
+let masterGain = null;
+let synthGain = null;
+let osc1, osc2, subOsc, camVca, engineFilter;
+let idleSrc = null, revSrc = null, idleGain = null, revGain = null;
+const sampleCache = {}; // Stores decoded AudioBuffers by filename
+
+async function fetchWavBuffer(filename) {
+  if (!filename || sampleCache[filename]) return sampleCache[filename];
+  try {
+    const res = await fetch(GITHUB_AUDIO_BASE + filename);
+    if (!res.ok) return null;
+    const arrayBuf = await res.arrayBuffer();
+    const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
+    sampleCache[filename] = audioBuf;
+    return audioBuf;
+  } catch (err) {
+    return null;
+  }
+}
+
+async function preloadAllAudio() {
+  if (!audioCtx) return;
+  const files = ['sti1.wav', 'sti2.wav', 'sti3.wav', 'bug1.wav', 'bug2.wav', 'chev1.wav', 'chev2.wav'];
+  await Promise.all(files.map(f => fetchWavBuffer(f)));
+  startCarLoops(currentCar);
+}
+
+function stopCarLoops() {
+  if (idleSrc) { try { idleSrc.stop(); idleSrc.disconnect(); } catch (e) {} idleSrc = null; }
+  if (revSrc) { try { revSrc.stop(); revSrc.disconnect(); } catch (e) {} revSrc = null; }
+}
+
+function startCarLoops(car) {
+  if (!audioCtx) return;
+  stopCarLoops();
+
+  const idleBuf = sampleCache[car.audioFiles.idle];
+  const revBuf = sampleCache[car.audioFiles.rev];
+
+  if (idleBuf && revBuf) {
+    // Real WAV recordings are ready -> mute fallback synth & start dual loops
+    if (synthGain) synthGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+
+    idleGain = audioCtx.createGain();
+    revGain = audioCtx.createGain();
+    idleGain.gain.value = 1.0;
+    revGain.gain.value = 0.0;
+    idleGain.connect(masterGain);
+    revGain.connect(masterGain);
+
+    idleSrc = audioCtx.createBufferSource();
+    idleSrc.buffer = idleBuf;
+    idleSrc.loop = true;
+    idleSrc.connect(idleGain);
+    idleSrc.start();
+
+    revSrc = audioCtx.createBufferSource();
+    revSrc.buffer = revBuf;
+    revSrc.loop = true;
+    revSrc.connect(revGain);
+    revSrc.start();
+  } else {
+    // Fallback synth while WAVs finish downloading
+    if (synthGain) synthGain.gain.setTargetAtTime(0.45, audioCtx.currentTime, 0.05);
+  }
+}
+
+function initAudio() {
+  if (audioCtx) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return;
+  }
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  audioCtx = new AudioContext();
+
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.75;
+  masterGain.connect(audioCtx.destination);
+
+  // Fallback synth chain (only active until WAV files finish loading)
+  synthGain = audioCtx.createGain();
+  synthGain.gain.value = 0.45;
+  synthGain.connect(masterGain);
+
+  engineFilter = audioCtx.createBiquadFilter();
+  engineFilter.type = 'lowpass';
+  engineFilter.frequency.value = 240;
+  camVca = audioCtx.createGain();
+  camVca.gain.value = 0.9;
+  engineFilter.connect(camVca);
+  camVca.connect(synthGain);
+
+  osc1 = audioCtx.createOscillator();
+  osc2 = audioCtx.createOscillator();
+  subOsc = audioCtx.createOscillator();
+  osc1.type = 'sawtooth';
+  osc2.type = 'square';
+  subOsc.type = 'triangle';
+  osc1.connect(engineFilter);
+  osc2.connect(engineFilter);
+  subOsc.connect(engineFilter);
+  osc1.start();
+  osc2.start();
+  subOsc.start();
+
+  state.audioEnabled = true;
+  document.getElementById('audioBtn').textContent = 'Audio: ON';
+  preloadAllAudio();
+}
+
+function triggerBlowOff(psi) {
+  if (!audioCtx || !state.audioEnabled || !currentCar.turbo) return;
+  const bovFile = currentCar.audioFiles.bov;
+  const bovBuf = bovFile ? sampleCache[bovFile] : null;
+
+  if (bovBuf) {
+    // Play your real sti3.wav BOV recording!
+    const src = audioCtx.createBufferSource();
+    src.buffer = bovBuf;
+    const gain = audioCtx.createGain();
+    gain.gain.value = Math.min(1.2, Math.max(0.45, (psi + 3) / 16));
+    src.connect(gain);
+    gain.connect(masterGain);
+    src.start();
+  }
+}
+function triggerCracklePop() {
+  if (!audioCtx || !state.audioEnabled) return;
+  const now = audioCtx.currentTime;
+  const dur = 0.075;
+  const bufSize = Math.floor(audioCtx.sampleRate * dur);
+  const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.015));
+  }
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(880 + Math.random() * 480, now);
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.32 + Math.random() * 0.18, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  src.connect(lp);
+  lp.connect(gain);
+  gain.connect(masterGain);
+  src.start(now);
+  state.backfireFlash = 0.75;
+}
+
+function updateAudio(dt) {
+  if (!audioCtx || !state.audioEnabled) return;
+  const now = audioCtx.currentTime;
+  const rpmRatio = Math.max(0, (state.rpm - currentCar.idleRpm) / (currentCar.revLimit - currentCar.idleRpm));
+
+  if (idleSrc && revSrc && idleGain && revGain) {
+    // Crossfade smoothly between Idle WAV (1) and Revving WAV (2)
+    const blend = Math.min(1, Math.max(0, rpmRatio * 1.15 + state.throttle * 0.35));
+    const idleVol = Math.cos(blend * Math.PI * 0.5);
+    const revVol = Math.sin(blend * Math.PI * 0.5);
+
+    idleGain.gain.setTargetAtTime(idleVol, now, 0.04);
+    revGain.gain.setTargetAtTime(revVol, now, 0.04);
+
+    // Pitch-shift playbackRate to track real engine RPM smoothly
+    const idleRate = Math.max(0.75, Math.min(1.65, state.rpm / currentCar.idleRpm));
+    const revRate = Math.max(0.55, Math.min(1.85, state.rpm / currentCar.revSampleRpm));
+
+    idleSrc.playbackRate.setTargetAtTime(idleRate, now, 0.03);
+    revSrc.playbackRate.setTargetAtTime(revRate, now, 0.03);
+  } else if (osc1) {
+    // Fallback synth update if WAVs haven't finished downloading yet
+    const fund = (state.rpm / 60) * (currentCar.cylinders === 8 ? 1.5 : 2.0);
+    osc1.frequency.setTargetAtTime(fund, now, 0.02);
+    osc2.frequency.setTargetAtTime(fund * 0.5, now, 0.02);
+    subOsc.frequency.setTargetAtTime(fund * 0.5, now, 0.02);
+    engineFilter.frequency.setTargetAtTime(180 + rpmRatio * 1200 + state.throttle * 500, now, 0.03);
+  }
+}
+const canvas = document.getElementById('dynoCanvas');
+const ctx = canvas.getContext('2d');
+
+function drawRoundedBox(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawScene() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const deckY = 166;
+  ctx.fillStyle = '#252a34';
+  ctx.strokeStyle = '#3b4252';
+  ctx.lineWidth = 2;
+  drawRoundedBox(24, deckY, 392, 46, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#7b8496';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(currentCar.deckText, 220, deckY + 34);
+  ctx.textAlign = 'left';
+
+  drawRollerPair(118, deckY + 8, state.rearRollerAngle);
+  drawRollerPair(322, deckY + 8, state.frontRollerAngle);
+
+  // Dark orange tie-down deck anchor hooks
+  ctx.fillStyle = '#d9530f';
+  ctx.fillRect(42, deckY - 3, 10, 5);
+  ctx.fillRect(388, deckY - 3, 10, 5);
+
+  ctx.save();
+  ctx.translate(220 + state.shakeX, 134 + state.shakeY);
+  ctx.rotate(state.pitchAngle);
+
+  if (state.backfireFlash > 0.05) {
+    ctx.save();
+    ctx.globalAlpha = state.backfireFlash;
+    const grad = ctx.createRadialGradient(-136, 18, 2, -148, 18, 20);
+    grad.addColorStop(0, '#fff7d6');
+    grad.addColorStop(0.45, '#ff8c24');
+    grad.addColorStop(1, 'rgba(255,42,95,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(-144, 18, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (currentCar.photo) {
+    const adj = currentCar.photoAdj || { x: 0, y: 0, s: 1.0 };
+    const targetW = 264 * adj.s;
+    const aspect = currentCar.photo.height / currentCar.photo.width;
+    const targetH = Math.min(125 * adj.s, targetW * aspect);
+    ctx.drawImage(
+      currentCar.photo,
+      -targetW / 2 + adj.x,
+      40 - targetH + adj.y,
+      targetW,
+      targetH
+    );
+  } else if (currentCar.id === 'sti') {
+    drawStiVector();
+  } else if (currentCar.id === 'beetle') {
+    drawBeetleVector();
+  } else if (currentCar.id === 'chevelle') {
+    drawChevelleVector();
+  }
+
+  // Draw selected spinning wheels on both photos & vector cars
+  const rw = currentCar.rearWheel;
+  const fw = currentCar.frontWheel;
+  drawWheel(rw.x, rw.y, rw.r, state.rearWheelAngle, currentCar.wheelStyle);
+  drawWheel(fw.x, fw.y, fw.r, state.frontWheelAngle, currentCar.wheelStyle);
+
+  ctx.restore();
+
+  // Dark orange tie-down straps
+  ctx.strokeStyle = '#d9530f';
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.moveTo(47, deckY - 2);
+  ctx.lineTo(98 + state.shakeX, 152 + state.shakeY);
+  ctx.moveTo(393, deckY - 2);
+  ctx.lineTo(346 + state.shakeX, 152 + state.shakeY);
+  ctx.stroke();
+}
+
+function drawStiVector() {
+  ctx.fillStyle = '#0d0f12';
+  ctx.strokeStyle = '#383f4d';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-116, -8); ctx.lineTo(-124, -32); ctx.lineTo(-108, -32); ctx.lineTo(-102, -8);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillRect(-128, -35, 26, 4);
+
+  ctx.fillStyle = '#12151a';
+  ctx.strokeStyle = '#434c5e';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-125, 18); ctx.lineTo(-128, 2); ctx.lineTo(-118, -8); ctx.lineTo(-82, -10);
+  ctx.lineTo(-52, -31); ctx.lineTo(14, -31); ctx.lineTo(54, -10); ctx.lineTo(94, -18);
+  ctx.lineTo(104, -10); ctx.lineTo(128, -4); ctx.lineTo(132, 16);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#1d2430';
+  ctx.beginPath();
+  ctx.moveTo(-74, -11); ctx.lineTo(-48, -27); ctx.lineTo(10, -27); ctx.lineTo(44, -11);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#dbeafe'; ctx.fillRect(116, -2, 12, 4);
+  ctx.fillStyle = '#ff2a5f'; ctx.fillRect(-127, -4, 8, 5);
+}
+
+function drawBeetleVector() {
+  ctx.fillStyle = '#111317';
+  ctx.strokeStyle = '#434c5e';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-112, 18);
+  ctx.quadraticCurveTo(-115, -6, -72, -14);
+  ctx.quadraticCurveTo(-30, -40, 22, -34);
+  ctx.quadraticCurveTo(54, -26, 68, -8);
+  ctx.quadraticCurveTo(108, -4, 114, 18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#c81e32';
+  ctx.beginPath();
+  ctx.moveTo(-64, 14);
+  ctx.quadraticCurveTo(-20, -6, 56, 14);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#1d2430';
+  ctx.beginPath();
+  ctx.moveTo(-58, -12); ctx.quadraticCurveTo(-22, -32, 18, -28);
+  ctx.lineTo(48, -10); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(-120, 12, 12, 5);
+  ctx.fillRect(108, 12, 12, 5);
+}
+
+function drawChevelleVector() {
+  ctx.fillStyle = '#101216';
+  ctx.strokeStyle = '#4c566a';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-132, 17); ctx.lineTo(-134, -4); ctx.lineTo(-68, -6);
+  ctx.lineTo(-44, -28); ctx.lineTo(24, -28); ctx.lineTo(52, -7);
+  ctx.lineTo(132, -5); ctx.lineTo(135, 16);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#1d2430';
+  ctx.beginPath();
+  ctx.moveTo(-60, -8); ctx.lineTo(-40, -24); ctx.lineTo(20, -24); ctx.lineTo(44, -8);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#94a3b8';
+  ctx.beginPath(); ctx.moveTo(-130, 3); ctx.lineTo(130, 3); ctx.stroke();
+}
+function drawRollerPair(cx, cy, angle) {
+  [-15, 15].forEach(offset => {
+    ctx.save();
+    ctx.translate(cx + offset, cy);
+    ctx.rotate(angle);
+    ctx.fillStyle = '#7b8496';
+    ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#2e3440'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(12, 0);
+    ctx.moveTo(0, -12); ctx.lineTo(0, 12); ctx.stroke();
+    ctx.restore();
+  });
+}
+
+function drawWheel(x, y, r, angle, styleId) {
+  const style = WHEEL_STYLES.find(w => w.id === styleId) || WHEEL_STYLES[0];
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+
+  // Thick rubber tire & subtle sidewall highlight to cover photo wheels cleanly
+  ctx.fillStyle = '#07080a';
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#1c2028';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, r - 2.5, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const rimR = r - 6.8;
+  ctx.fillStyle = '#12151c';
+  ctx.beginPath();
+  ctx.arc(0, 0, rimR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer machined/painted rim lip
+  ctx.strokeStyle = style.lip;
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.arc(0, 0, rimR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  if (style.type === 'mesh') {
+    // Detailed 10-pair Y-spoke BBS mesh pattern
+    ctx.strokeStyle = style.rim;
+    ctx.lineWidth = 1.35;
+    const pairs = 10;
+    for (let i = 0; i < pairs; i++) {
+      const baseA = (i * Math.PI * 2) / pairs;
+      const a1 = baseA - 0.13;
+      const a2 = baseA + 0.13;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(baseA) * 4, Math.sin(baseA) * 4);
+      ctx.lineTo(Math.cos(a1) * (rimR - 1), Math.sin(a1) * (rimR - 1));
+      ctx.moveTo(Math.cos(baseA) * 4, Math.sin(baseA) * 4);
+      ctx.lineTo(Math.cos(a2) * (rimR - 1), Math.sin(a2) * (rimR - 1));
+      ctx.stroke();
+    }
+  } else if (style.type === 'spoke') {
+    // Deep-dish 5/6-spoke performance wheel
+    ctx.strokeStyle = style.rim;
+    ctx.lineWidth = 2.6;
+    const count = style.id === 'te37_bronze' ? 6 : 5;
+    for (let i = 0; i < count; i++) {
+      const a = (i * Math.PI * 2) / count;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * (rimR - 1), Math.sin(a) * (rimR - 1));
+      ctx.stroke();
+    }
+  } else {
+    // Classic VW smoothie dish wheel with lug dots
+    ctx.fillStyle = style.rim;
+    ctx.beginPath();
+    ctx.arc(0, 0, rimR - 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#334155';
+    for (let i = 0; i < 5; i++) {
+      const a = (i * Math.PI * 2) / 5;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * (rimR * 0.58), Math.sin(a) * (rimR * 0.58), 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Center cap & ring
+  ctx.fillStyle = style.cap;
+  ctx.beginPath();
+  ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = style.lip;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.restore();
+}
+const gearVal = document.getElementById('gearVal');
+const rpmVal = document.getElementById('rpmVal');
+const auxLabel = document.getElementById('auxLabel');
+const auxVal = document.getElementById('auxVal');
+const hpVal = document.getElementById('hpVal');
+const speedVal = document.getElementById('speedVal');
+const pedalBtn = document.getElementById('pedalBtn');
+const pedalFill = document.getElementById('pedalFill');
+const pedalHint = document.getElementById('pedalHint');
+const upBtn = document.getElementById('upBtn');
+const downBtn = document.getElementById('downBtn');
+const photoInput = document.getElementById('photoInput');
+const clearPhotoBtn = document.getElementById('clearPhotoBtn');
+const alignBar = document.getElementById('alignBar');
+const wheelBtn = document.getElementById('wheelBtn');
+
+function updateWheelLabel() {
+  const w = WHEEL_STYLES.find(item => item.id === currentCar.wheelStyle) || WHEEL_STYLES[0];
+  wheelBtn.textContent = 'Wheels: ' + w.label;
+}
+
+wheelBtn.addEventListener('click', () => {
+  const idx = WHEEL_STYLES.findIndex(w => w.id === currentCar.wheelStyle);
+  const next = WHEEL_STYLES[(idx + 1) % WHEEL_STYLES.length];
+  currentCar.wheelStyle = next.id;
+  updateWheelLabel();
+  try { localStorage.setItem('dyno_wheel_' + currentCar.id, next.id); } catch (e) {}
+});
+
+function selectCar(key) {
+  currentCar = GARAGE[key];
+  state.gear = 1;
+  state.rpm = currentCar.idleRpm;
+  state.boostPsi = -8.5;
+  state.frontWheelAngle = 0;
+  state.rearWheelAngle = 0;
+  state.frontRollerAngle = 0;
+  state.rearRollerAngle = 0;
+
+  document.querySelectorAll('.car-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.car === key);
+  });
+  document.getElementById('carTitle').textContent = currentCar.title;
+  document.getElementById('driveBadge').textContent = currentCar.drive;
+  auxLabel.textContent = currentCar.turbo ? 'Boost' : 'Vacuum';
+  updateWheelLabel();
+
+  if (audioCtx && state.audioEnabled) {
+    startCarLoops(currentCar);
+  }
+
+  let hasLocal = false;
+  try { hasLocal = Boolean(localStorage.getItem('dyno_photo_' + key)); } catch (e) {}
+  clearPhotoBtn.style.display = hasLocal ? 'inline-block' : 'none';
+  alignBar.classList.toggle('visible', Boolean(currentCar.photo));
+}
+
+document.querySelectorAll('.car-tab').forEach(btn => {
+  btn.addEventListener('click', () => selectCar(btn.dataset.car));
+});
+
+document.querySelectorAll('.mini-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!currentCar.photo) return;
+    const [axis, deltaStr] = btn.dataset.adj.split(':');
+    const delta = parseFloat(deltaStr);
+    currentCar.photoAdj[axis] = Math.round((currentCar.photoAdj[axis] + delta) * 100) / 100;
+    if (axis === 's') currentCar.photoAdj.s = Math.max(0.5, Math.min(1.6, currentCar.photoAdj.s));
+    try { localStorage.setItem('dyno_adj_' + currentCar.id, JSON.stringify(currentCar.photoAdj)); } catch (e) {}
+  });
+});
+
+photoInput.addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const rawImg = new Image();
+    rawImg.onload = () => {
+      const maxW = 520;
+      const scale = Math.min(1, maxW / rawImg.width);
+      const offscreen = document.createElement('canvas');
+      offscreen.width = Math.round(rawImg.width * scale);
+      offscreen.height = Math.round(rawImg.height * scale);
+      offscreen.getContext('2d').drawImage(rawImg, 0, 0, offscreen.width, offscreen.height);
+
+      const isPng = file.type === 'image/png';
+      const dataUrl = isPng ? offscreen.toDataURL('image/png') : offscreen.toDataURL('image/jpeg', 0.85);
+
+      const finalImg = new Image();
+      finalImg.onload = () => {
+        currentCar.photo = finalImg;
+        clearPhotoBtn.style.display = 'inline-block';
+        alignBar.classList.add('visible');
+        try { localStorage.setItem('dyno_photo_' + currentCar.id, dataUrl); } catch (err) {}
+      };
+      finalImg.src = dataUrl;
+    };
+    rawImg.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  photoInput.value = '';
+});
+
+clearPhotoBtn.addEventListener('click', () => {
+  currentCar.photo = null;
+  currentCar.photoAdj = { x: 0, y: 0, s: 1.0 };
+  try {
+    localStorage.removeItem('dyno_photo_' + currentCar.id);
+    localStorage.removeItem('dyno_adj_' + currentCar.id);
+  } catch (e) {}
+  clearPhotoBtn.style.display = 'none';
+  alignBar.classList.remove('visible');
+  if (currentCar.defaultImageUrl) loadCarAssets(currentCar.id);
+});
+
+function shiftUp() {
+  initAudio();
+  const maxGears = currentCar.gearRatios.length - 1;
+  if (state.gear < maxGears) {
+    const wasBoosting = currentCar.turbo && state.boostPsi > 0.5;
+    state.gear++;
+    state.shiftCutTimer = 0.14;
+    state.rpm = Math.max(currentCar.idleRpm, state.rpm * 0.68);
+    if (wasBoosting) {
+      triggerBlowOff(state.boostPsi);
+      triggerCracklePop();
+    }
+    state.boostPsi = -4.0;
+  }
+  flashBtn(upBtn);
+}
+
+function shiftDown() {
+  initAudio();
+  if (state.gear > 1) {
+    state.gear--;
+    state.shiftCutTimer = 0.10;
+    state.rpm = Math.min(currentCar.revLimit, state.rpm * 1.36 + 420);
+    triggerCracklePop();
+  }
+  flashBtn(downBtn);
+}
+
+function flashBtn(el) {
+  el.classList.add('active');
+  setTimeout(() => el.classList.remove('active'), 110);
+}
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (state.shiftCutTimer > 0) {
+    state.shiftCutTimer -= dt;
+    state.throttle = 0;
+  } else {
+    const target = state.pedalHeld ? 1.0 : 0.0;
+    state.throttle += (target - state.throttle) * Math.min(1, dt * 14);
+  }
+
+  const baseGear = currentCar.gearRatios[1];
+  const gearFactor = currentCar.gearRatios[state.gear] / baseGear;
+
+  if (state.throttle > 0.05) {
+    const climbRate = (currentCar.revClimbBase * gearFactor + 550) * state.throttle;
+    state.rpm += climbRate * dt;
+    if (state.rpm >= currentCar.revLimit) {
+      state.rpm = currentCar.revLimit - 170;
+      if (Math.random() < 0.35) triggerCracklePop();
+    }
+  } else {
+    if (state.rpm > currentCar.idleRpm + 1300 && state.crackleCooldown <= 0) {
+      if (Math.random() < currentCar.crackleChance * dt * 12) {
+        triggerCracklePop();
+        state.crackleCooldown = 0.14 + Math.random() * 0.22;
+      }
+    }
+    const dropRate = currentCar.revDropBase + (state.rpm / currentCar.revLimit) * 1100;
+    state.rpm = Math.max(currentCar.idleRpm, state.rpm - dropRate * dt);
+  }
+  state.crackleCooldown = Math.max(0, state.crackleCooldown - dt);
+
+  const rpmNorm = Math.max(0, (state.rpm - 1400) / (currentCar.redline - 1400));
+  if (currentCar.turbo) {
+    const targetBoost = state.throttle > 0.15
+      ? -8.5 + (27.0 * Math.pow(rpmNorm, 0.85) * state.throttle)
+      : -9.5;
+    state.boostPsi += (targetBoost - state.boostPsi) * Math.min(1, dt * 7.5);
+    const boostMult = 1 + Math.max(0, state.boostPsi) / 18.5 * 0.75;
+    state.whp = state.throttle > 0.08
+      ? Math.round(currentCar.peakWhp * Math.sin(Math.min(1, state.rpm / currentCar.redline) * (Math.PI / 2)) * boostMult * state.throttle)
+      : 0;
+    auxVal.textContent = (state.boostPsi >= 0 ? '+' : '') + state.boostPsi.toFixed(1) + ' psi';
+  } else {
+    const vac = state.throttle > 0.15 ? -1.5 * (1 - state.throttle) : -18.5;
+    state.boostPsi += (vac - state.boostPsi) * Math.min(1, dt * 8);
+    state.whp = state.throttle > 0.08
+      ? Math.round(currentCar.peakWhp * Math.sin(Math.min(1, state.rpm / currentCar.redline) * (Math.PI / 2)) * state.throttle)
+      : 0;
+    auxVal.textContent = state.boostPsi.toFixed(1) + ' inHg';
+  }
+
+  const mph = Math.round((state.rpm / currentCar.gearRatios[state.gear]) * 0.0165);
+  const omega = (mph * 0.65) + 0.4;
+  state.rearWheelAngle += omega * dt;
+  state.rearRollerAngle -= omega * 1.75 * dt;
+
+  if (currentCar.drive === 'AWD') {
+    state.frontWheelAngle += omega * dt;
+    state.frontRollerAngle -= omega * 1.75 * dt;
+  }
+
+  const targetPitch = -0.028 * state.throttle * Math.min(1, gearFactor);
+  state.pitchAngle += (targetPitch - state.pitchAngle) * Math.min(1, dt * 12);
+
+  const idleShake = currentCar.cylinders === 8 ? (1 - Math.min(1, (state.rpm - currentCar.idleRpm) / 1500)) * 1.4 : 0;
+  const shakeAmp = (currentCar.cylinders === 8 ? 0.65 + idleShake : 0.45) + (state.rpm / currentCar.revLimit) * 1.3 + state.throttle * 0.9;
+  state.shakeX = (Math.random() - 0.5) * shakeAmp;
+  state.shakeY = (Math.random() - 0.5) * shakeAmp;
+  state.backfireFlash = Math.max(0, state.backfireFlash - dt * 7);
+
+  gearVal.textContent = state.gear;
+  rpmVal.textContent = Math.round(state.rpm);
+  hpVal.textContent = state.whp;
+  speedVal.textContent = mph + ' MPH';
+  pedalFill.style.height = (state.throttle * 100) + '%';
+
+  updateAudio(dt);
+  drawScene();
+  requestAnimationFrame(loop);
+}
+
+function pressPedal(e) {
+  if (e) e.preventDefault();
+  initAudio();
+  state.pedalHeld = true;
+  pedalBtn.classList.add('pressed');
+  pedalHint.style.opacity = '0.25';
+}
+function releasePedal(e) {
+  if (e) e.preventDefault();
+  if (state.pedalHeld && currentCar.turbo && state.boostPsi > 0.5) {
+    triggerBlowOff(state.boostPsi);
+  }
+  state.pedalHeld = false;
+  pedalBtn.classList.remove('pressed');
+  pedalHint.style.opacity = '1';
+}
+
+pedalBtn.addEventListener('pointerdown', pressPedal);
+window.addEventListener('pointerup', releasePedal);
+window.addEventListener('pointercancel', releasePedal);
+upBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); shiftUp(); });
+downBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); shiftDown(); });
+
+document.getElementById('audioBtn').addEventListener('click', (e) => {
+  if (!state.audioEnabled) {
+    initAudio();
+    state.audioEnabled = true;
+    if (masterGain) masterGain.gain.value = 0.75;
+    e.target.textContent = 'Audio: ON';
+  } else {
+    state.audioEnabled = false;
+    if (masterGain) masterGain.gain.value = 0;
+    e.target.textContent = 'Audio: OFF';
+  }
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && !e.repeat) pressPedal(e);
+  if ((e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) shiftUp();
+  if ((e.code === 'ArrowDown' || e.code === 'KeyS') && !e.repeat) shiftDown();
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space') releasePedal(e);
+});
+
+updateWheelLabel();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
